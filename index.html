@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Запись чтения текста</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a1a;
+            color: #ffffff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #00d4ff;
+        }
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 18px;
+            color: #ffffff;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            background-color: #2a2a2a;
+            border: 2px solid #00d4ff;
+            border-radius: 8px;
+            color: #ffffff;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #00ff88;
+        }
+
+        button {
+            width: 100%;
+            padding: 18px;
+            font-size: 20px;
+            font-weight: bold;
+            background-color: #00d4ff;
+            color: #000000;
+            border: 3px solid #00ff88;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 15px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background-color: #00ff88;
+            border-color: #00d4ff;
+        }
+
+        button:disabled {
+            background-color: #555555;
+            border-color: #666666;
+            color: #999999;
+            cursor: not-allowed;
+        }
+
+        .btn-record {
+            background-color: #ff4444;
+            border-color: #ff0000;
+        }
+
+        .btn-record:hover {
+            background-color: #ff0000;
+        }
+
+        .btn-stop {
+            background-color: #ffaa00;
+            border-color: #ff8800;
+        }
+
+        .btn-stop:hover {
+            background-color: #ff8800;
+        }
+
+        .text-block {
+            background-color: #2a2a2a;
+            border: 2px solid #00d4ff;
+            border-radius: 8px;
+            padding: 25px;
+            margin: 25px 0;
+            font-size: 20px;
+            line-height: 1.6;
+            color: #ffffff;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 18px;
+            margin: 15px 0;
+            padding: 15px;
+            background-color: #2a2a2a;
+            border-radius: 8px;
+            border: 2px solid #00ff88;
+        }
+
+        .recording {
+            background-color: #ff4444 !important;
+            border-color: #ff0000 !important;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .error {
+            color: #ff4444;
+            font-size: 16px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Запись чтения текста вслух</h1>
+        
+        <!-- Экран приветствия -->
+        <div id="welcomeScreen" class="screen active">
+            <div class="form-group">
+                <label for="firstName">Имя *</label>
+                <input type="text" id="firstName" placeholder="Введите ваше имя" required>
+                <div class="error" id="firstNameError"></div>
+            </div>
+            <div class="form-group">
+                <label for="lastName">Фамилия *</label>
+                <input type="text" id="lastName" placeholder="Введите вашу фамилию" required>
+                <div class="error" id="lastNameError"></div>
+            </div>
+            <button onclick="startApp()">Начать</button>
+        </div>
+
+        <!-- Основной экран -->
+        <div id="mainScreen" class="screen">
+            <div class="text-block" id="textBlock"></div>
+            
+            <div class="status" id="status">Готов к записи</div>
+            
+            <button class="btn-record" id="recordBtn" onclick="startRecording()">Начать запись</button>
+            <button class="btn-stop" id="stopBtn" onclick="stopRecording()" disabled>Остановить</button>
+            <button id="playBtn" onclick="playRecording()" disabled>Прослушать</button>
+            <button id="sendBtn" onclick="sendRecording()" disabled>Отправить</button>
+        </div>
+    </div>
+
+    <script>
+        // Тексты для чтения (уровень A2-B1, 70-100 слов)
+        const texts = [
+            "My name is Sarah and I live in a small town near London. Every morning, I wake up early and go for a run in the park. After that, I have breakfast with my family. I work as a teacher at the local school. I love my job because I enjoy helping children learn new things. In the evening, I usually read books or watch movies. On weekends, I visit my grandparents or meet friends for coffee.",
+            
+            "Last summer, I traveled to Italy with my best friend. We visited Rome, Florence, and Venice. The weather was beautiful and sunny every day. We ate delicious pasta and pizza, and tried many different kinds of Italian ice cream. The people were very friendly and helpful. I took hundreds of photos and bought some souvenirs. It was the best vacation of my life, and I hope to go back someday.",
+            
+            "Technology has changed our lives in many ways. Today, we use smartphones for everything: calling friends, sending messages, taking photos, and browsing the internet. Many people work from home using computers and video calls. Students can learn online without going to school. However, some people think we spend too much time on our devices. They believe we should spend more time with family and friends in real life.",
+            
+            "My favorite hobby is cooking. I started cooking when I was fifteen years old. At first, I made simple dishes like pasta and salads. Now, I can cook more complicated meals from different countries. I especially like Italian and Mexican food. Cooking helps me relax after a long day at work. I also enjoy inviting friends over for dinner. They always say my food tastes delicious, which makes me very happy.",
+            
+            "Exercise is very important for our health. Doctors recommend that adults should exercise at least thirty minutes every day. There are many ways to stay active: walking, running, swimming, cycling, or playing sports. Regular exercise helps us maintain a healthy weight, strengthens our muscles, and improves our mood. It also helps us sleep better at night. Even if you are busy, you can find time for a short walk or some stretching exercises."
+        ];
+
+        let currentText = "";
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let audioBlob = null;
+        let audioUrl = null;
+        let audio = null;
+
+        // Заглушка для ссылки на Google Apps Script
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby3yduCdnhSLZTgyb1Mw3E7k2VTPd5qUmRbXTORu5DTdMzv1PPp5GNcMFdsciL43DfQ/exec";
+
+        function startApp() {
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            
+            let hasError = false;
+            
+            if (!firstName) {
+                document.getElementById('firstNameError').textContent = 'Пожалуйста, введите имя';
+                hasError = true;
+            } else {
+                document.getElementById('firstNameError').textContent = '';
+            }
+            
+            if (!lastName) {
+                document.getElementById('lastNameError').textContent = 'Пожалуйста, введите фамилию';
+                hasError = true;
+            } else {
+                document.getElementById('lastNameError').textContent = '';
+            }
+            
+            if (hasError) return;
+            
+            // Выбираем случайный текст
+            currentText = texts[Math.floor(Math.random() * texts.length)];
+            document.getElementById('textBlock').textContent = currentText;
+            
+            // Показываем основной экран
+            document.getElementById('welcomeScreen').classList.remove('active');
+            document.getElementById('mainScreen').classList.add('active');
+        }
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                audioChunks = [];
+                
+                mediaRecorder.ondataavailable = event => {
+                    audioChunks.push(event.data);
+                };
+                
+                mediaRecorder.onstop = () => {
+                    audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+                    audioUrl = URL.createObjectURL(audioBlob);
+                    audio = new Audio(audioUrl);
+                    
+                    document.getElementById('playBtn').disabled = false;
+                    document.getElementById('sendBtn').disabled = false;
+                    document.getElementById('status').textContent = 'Запись завершена';
+                    document.getElementById('status').classList.remove('recording');
+                    
+                    stream.getTracks().forEach(track => track.stop());
+                };
+                
+                mediaRecorder.start();
+                
+                document.getElementById('recordBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('status').textContent = 'Идёт запись...';
+                document.getElementById('status').classList.add('recording');
+                
+            } catch (error) {
+                alert('Ошибка доступа к микрофону: ' + error.message);
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+                document.getElementById('recordBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+
+        function playRecording() {
+            if (audio) {
+                audio.play();
+            }
+        }
+
+        async function sendRecording() {
+            if (!audioBlob) {
+                alert('Нет записи для отправки');
+                return;
+            }
+            
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const fileName = `${lastName} ${firstName}.webm`;
+            
+            // Конвертируем аудио в Base64
+            const reader = new FileReader();
+            reader.onloadend = async function() {
+                const base64Audio = reader.result.split(',')[1];
+                
+                try {
+                    document.getElementById('status').textContent = 'Отправка...';
+                    
+                    await fetch(SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            fileName: fileName,
+                            audioData: base64Audio
+                        })
+                    });
+                    
+                    document.getElementById('status').textContent = 'Запись успешно отправлена!';
+                    document.getElementById('sendBtn').disabled = true;
+                    
+                } catch (error) {
+                    alert('Ошибка отправки: ' + error.message);
+                    document.getElementById('status').textContent = 'Ошибка отправки';
+                }
+            };
+            
+            reader.readAsDataURL(audioBlob);
+        }
+    </script>
+</body>
+</html>
+
